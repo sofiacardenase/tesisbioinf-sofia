@@ -1,121 +1,92 @@
-# Simulación y análisis de repertorios de receptores B
+# Arquitectura clonal en repertorios BCR: simulación, profundidad de secuenciación e hipermutación somática
 
 ## Descripción del proyecto
 
-Este repositorio contiene el código desarrollado para mi tesis, centrada en la simulación y el análisis de repertorios de receptores de células B (BCR). El objetivo es evaluar cómo diferentes escenarios biológicos y profundidades de secuenciación afectan la caracterización de la diversidad, la expansión clonal y la hipermutación somática (SHM).
+Este repositorio contiene el código de mi tesis de magíster, centrada en la simulación y el análisis de repertorios de receptores de células B (BCR). El objetivo es evaluar cómo diferentes escenarios biológicos y profundidades de secuenciación afectan la caracterización de la diversidad, la expansión clonal y la hipermutación somática (SHM).
 
-Los repertorios se simularon utilizando el paquete **immuneSIM** en R. Posteriormente, se analizaron mediante dos estrategias de asignación clonal: las asignaciones originales de immuneSIM, utilizadas como referencia (*ground truth*), y la estrategia basada en Change-O.
+Los repertorios se simularon con el paquete **immuneSIM** (R) y se analizaron con dos estrategias de asignación clonal:
+
+- **Ground truth (immuneSIM):** los clones y conteos originales de la simulación, usados como referencia.
+- **Inferida (Change-O / Immcantation):** IgBLAST, MakeDb, umbral con SHazaM y DefineClones.
+
+El análisis se realizó sobre repertorios **simulados**. El flujo (FASTA → Immcantation → métricas) también podría aplicarse a datos reales secuenciados, pero esto **no se hizo en este trabajo**. La etapa experimental (notebook 13) solo revisa resultados de laboratorio y de calidad de secuenciación ya disponibles.
+
+## Flujo general
+
+```text
+ Datos simulados (usados en esta tesis)
+ immuneSIM (escenarios A-E) -> FASTA
+                                 |
+              IgBLAST + MakeDb (asignación de genes)   [script]
+                                 |
+        SHazaM distToNearest + findThreshold (umbral)  [notebook 2.1]
+                                 |
+                  DefineClones (clones: clone-pass.tsv) [script]
+                                 |
+     diversidad, expansión clonal, SHM, downsampling, estadística [notebooks]
+```
+
+Las profundidades (100 a 102.400 secuencias) provienen de submuestras **del mismo repertorio simulado**, de modo que la única diferencia entre ellas es el número de secuencias.
+
+**Extensión posible a datos reales (no realizada aquí):** el mismo flujo puede comenzar desde un FASTA obtenido de secuenciación (basecalling, control de calidad y conversión a FASTA) y continuar igual desde la asignación de genes.
 
 ## Escenarios de simulación
 
-Se definieron cinco escenarios para representar diferentes distribuciones clonales y modelos de hipermutación somática.
+Se definieron cinco escenarios con distintas distribuciones clonales y modelos de SHM.
 
-| Escenario | Descripción | Parámetros principales | Modelo SHM |
+| Escenario | Descripción | Parámetros principales (immuneSIM) | SHM |
 |---|---|---|---|
-| A | Control | `equal_cc = TRUE` | `none` |
-| B | Naïve | `alpha = 3.0` | `none` |
-| C | Sangre periférica | `alpha = 2.0` | `data` |
-| D | Folicular | `alpha = 1.5` | `motif` |
-| E | Extrafolicular | `alpha = 2.5` | `poisson` |
+| A | Control | `equal_cc = TRUE`, CDR3 de 15 aa | `none` |
+| B | Naïve | `alpha = 3`, CDR3 de 6 a 20 aa | `none` |
+| C | Sangre periférica | `alpha = 2`, CDR3 de 10 a 18 aa | `data`, `shm.prob = 20/350` |
+| D | Folicular | `alpha = 1.5`, CDR3 de 13 a 15 aa | Se simula sin SHM y se agrega después con `shmulateSeq()` (SHazaM, modelo `HH_S5F`, frecuencia 12 %): ver `2.2` |
+| E | Extrafolicular | `alpha = 2.5`, CDR3 de 13 a 17 aa | `poisson`, `shm.prob = 30/350` |
 
-Los repertorios se simularon con profundidades de secuenciación entre **100 y 102.400 secuencias**. Para evaluar el efecto de la profundidad, se realizaron procedimientos de *downsampling* a partir de los repertorios de mayor tamaño.
+Se simularon repertorios de 102.400 secuencias por escenario, y las profundidades menores (100, 200, 400, ..., 102.400) se obtienen por *downsampling* (ver más abajo).
 
 ## Metodología
 
-### 1. Simulación de repertorios
+1. **Simulación de repertorios.** immuneSIM define escenarios, distribución clonal y modelo de SHM. Se exporta un FASTA por escenario.
+2. **Asignación de genes y clones (Change-O).** El script `scripts/testscript.sh` ejecuta `AssignGenes.py igblast`, `MakeDb.py igblast --extended` y `DefineClones.py` (`--act set --model ham --norm len`). Es un script y no un notebook porque es un proceso largo, igual para cada muestra, que se ejecuta en terminal.
+3. **Umbral de clonalidad.** SHazaM (`distToNearest` y `findThreshold`) propone el umbral de distancia en el notebook 2.1. **El umbral (`--dist`) se ajusta en cada corrida según el resultado de `findThreshold`; el valor que aparece en `testscript.sh` es el último guardado.**
+4. **Diversidad.** Trece métricas (riqueza, números de Hill d1 a d4, Shannon, Simpson, Chao1, ACE, Gini, Pielou, Basharin y D50), organizadas en matrices para comparar escenarios, profundidades y estrategias de asignación.
+5. **Expansión clonal.** Distribución de tamaños clonales, proporción de secuencias únicas y contribución de los cinco clones más grandes.
+6. **Hipermutación somática.**
+   - Frecuencia de mutaciones en CDR y FWR **por secuencia, sin colapsar clones**, porque en immuneSIM las mutaciones se asignan de forma independiente a cada secuencia y el consenso las eliminaría.
+   - Modelos de *targeting* (SHazaM, modelo `"s"`) construidos **con clones colapsados** (`collapseClones`), para contar cada evento una sola vez.
+   - Selección con BASELINe sobre los **cinco clones más expandidos**, calculada por secuencia y agrupada por clon y profundidad.
+7. **Downsampling.** A partir del repertorio completo de 102.400 secuencias se genera un orden aleatorio (`set.seed(123)`) y se toman las primeras *n* secuencias para cada profundidad.
+8. **Estadística.** Correlaciones de Spearman entre métricas y error relativo respecto a la profundidad máxima, con un umbral de estabilidad del 5 %, para identificar desde qué profundidad cada métrica es estable.
+9. **Etapa experimental.** Figuras con resultados de laboratorio ya disponibles: selección de kit y tubo de extracción de ARN, y calidad de lecturas a partir de informes FastQC de secuenciaciones previas (ver notebook 13). Estos datos no se procesaron con el pipeline de Immcantation.
 
-Se generaron repertorios BCR utilizando immuneSIM, definiendo los escenarios biológicos, las distribuciones clonales, los modelos de SHM y las profundidades de secuenciación.
-
-### 2. Asignación clonal
-
-Se compararon dos estrategias:
-
-- **Change-O:** asignación de clones mediante un flujo de trabajo que incluye IgBLAST, MakeDb, cálculo de umbrales de distancia con SHazaM y definición de clones con DefineClones.
-- **immuneSIM:** utilización de las asignaciones clonales originales generadas durante la simulación, como referencia (*ground truth*).
-
-### 3. Análisis de diversidad
-
-Se calcularon métricas de diversidad para evaluar la riqueza y la distribución de las secuencias y clones. Los resultados se organizaron en matrices para comparar escenarios, profundidades y estrategias de asignación clonal.
-
-### 4. Expansión clonal
-
-Se evaluó la distribución de los tamaños clonales, la proporción de secuencias únicas y la contribución de los clones más abundantes en cada escenario.
-
-### 5. Hipermutación somática
-
-Se analizaron los modelos de mutación, las tablas de mutaciones, los patrones de direccionamiento de SHM y los niveles basales de mutación.
-
-### 6. Downsampling
-
-Se evaluó cómo la reducción del número de secuencias afecta las métricas de diversidad y la caracterización de los repertorios.
-
-### 7. Correlaciones
-
-Se analizaron las relaciones entre métricas para explorar sus asociaciones y comparar los resultados obtenidos en los distintos escenarios y profundidades.
+> **Nota sobre el colapso de clones.** No colapsar es una decisión válida para datos simulados. En repertorios reales, las secuencias de un clon comparten mutaciones heredadas y el colapso sería necesario.
 
 ## Estructura del repositorio
 
 ```text
 tesisbioinf-sofia/
 ├── notebooks/
-│   ├── 1-simulation_immunesimR_A.ipynb
-│   ├── 1.1-plots_simulados.ipynb
-│   ├── 2-similation_immunesimR_B.ipynb
-│   ├── 2.1-threshold_calculation.ipynb
-│   ├── 2.2-shmulatedSeq.ipynb
-│   ├── 3-diversity_metrics_A_changeo.ipynb
-│   ├── 3.1-plots_diversity.ipynb
-│   ├── 4-diversity_metrics_B_immunesim.ipynb
-│   ├── 5-matrix_diversity_A+downsampling.ipynb
-│   ├── 6-matrix_diversity_B_immunesim.ipynb
-│   ├── 7-expansion_clonal_space.ipynb
-│   ├── 7.1-clonal_tableA.ipynb
-│   ├── 7.2-clonal_plotA.ipynb
-│   ├── 7.3-top_5.ipynb
-│   ├── 8-shm_models_mutation_table.ipynb
-│   ├── 8.1-signatures_motif.ipynb
-│   ├── 9-shm_targeting.ipynb
-│   ├── 9.1-shm_targeting_models_plot.ipynb
-│   ├── 10-shm_baseline.ipynb
-│   ├── 11-downsampling.ipynb
-│   └── 12-correlation.ipynb
-├── scripts/
-├── testscript.sh
-├── share/
-├── renv/
-├── .Rprofile
-├── renv.lock
-├── Tabla parametros escenarios.xlsx
-├── README.md
-└── .gitignore
-```
-
-## Tecnologías y herramientas
-
-- **R:** simulación y análisis de repertorios.
-- **immuneSIM:** generación de repertorios BCR simulados.
-- **Change-O:** procesamiento y asignación clonal.
-- **IgBLAST:** alineamiento de secuencias frente a segmentos de referencia.
-- **SHazaM:** análisis de repertorios y cálculo de umbrales de distancia.
-- **Jupyter Notebook:** organización y ejecución del análisis.
-- **renv:** gestión y reproducibilidad del entorno de paquetes de R.
-
-## Reproducibilidad
-
-El proyecto utiliza `renv` para registrar las dependencias de R. El archivo `renv.lock` contiene las versiones registradas de los paquetes, mientras que `.Rprofile` permite activar el entorno del proyecto.
-
-Para restaurar las dependencias en un entorno compatible, abre R desde el directorio del proyecto y ejecuta:
-
-```r
-install.packages("renv")
-renv::restore()
-```
-
-Algunos pasos del análisis pueden requerir herramientas externas, como IgBLAST, y que las rutas y dependencias correspondientes estén configuradas correctamente.
-
-## Objetivo general
-
-Evaluar cómo los escenarios biológicos simulados, la profundidad de secuenciación y la estrategia de asignación clonal influyen en las métricas utilizadas para caracterizar repertorios BCR, considerando la diversidad, la expansión clonal y la hipermutación somática.
-
+│   ├── 1-simulation_immunesimR_A.ipynb           Simulación escenarios A-E (FASTA)
+│   ├── 1.1-plots_simulados.ipynb                 Gráficos descriptivos de un repertorio simulado
+│   ├── 2-similation_immunesimR_B.ipynb           Simulación con ground truth (conteos clonales)
+│   ├── 2.1-threshold_calculation.ipynb           Umbral de clonalidad (SHazaM)
+│   ├── 2.2-shmulatedSeq.ipynb                    Escenario D: SHM 12 % con shmulateSeq
+│   ├── 3-diversity_metrics_A_changeo_downsampling.ipynb   Métricas de diversidad (Change-O)
+│   ├── 3.1-plots_diversity.ipynb                 Gráficos de diversidad
+│   ├── 4-diversity_metrics_B_immunesim.ipynb     Métricas de diversidad (ground truth)
+│   ├── 5-matrix_diversity_A+downsampling.ipynb   Matrices de diversidad, Change-O y downsampling
+│   ├── 6-matrix_diversity_B_immunesim.ipynb      Matriz de diversidad, ground truth
+│   ├── 7-expansion_clonal_space.ipynb            Expansión clonal
+│   ├── 7.1-clonal_tableA.ipynb                   Tabla clonal
+│   ├── 7.2-clonal_plotA.ipynb                    Gráficos clonales
+│   ├── 7.3-top_5.ipynb                           Cinco clones mayores por escenario y profundidad
+│   ├── 8-shm_models_mutation_table.ipynb         Mutaciones en CDR/FWR por secuencia
+│   ├── 8.1-signatures_motif.ipynb                Firmas y motivos de mutación
+│   ├── 9-shm_targeting.ipynb                     Modelos de targeting (con colapso de clones)
+│   ├── 9.1-shm_targeting_models_plot.ipynb       Gráficos de targeting
+│   ├── 10-shm_baseline.ipynb                     BASELINe (selección), clones top 5
+│   ├── 11-downsampling.ipynb                     Downsampling a partir de clone-pass.tsv
+│   ├── 12-stadistics.ipynb                       Correlaciones y estabilidad por profundidad
+│   ├── 13-experimental.ipynb
 
 
