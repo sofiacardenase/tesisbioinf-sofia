@@ -2,7 +2,7 @@
 
 ## Descripción del proyecto
 
-Este repositorio contiene el código de mi tesis de magíster, centrada en la simulación y el análisis de repertorios de receptores de células B (BCR). El objetivo es evaluar cómo diferentes escenarios biológicos y profundidades de secuenciación afectan la caracterización de la diversidad, la expansión clonal y la hipermutación somática (SHM).
+Este repositorio contiene el código de mi tesis de magíster, centrada en la simulación y el análisis de repertorios de receptores de células B (BCR). Los repertorios BCR son muy diversos y difíciles de comparar solo a partir de listas de secuencias, por lo que se resumen mediante métricas de diversidad, expansión clonal e hipermutación somática (SHM). Sin embargo, estas métricas dependen de la profundidad de secuenciación y de cómo se asignan los clones. El objetivo es evaluar cómo diferentes escenarios biológicos y profundidades de secuenciación afectan estas métricas, y definir un conjunto de ellas que sea estable y no redundante para describir la arquitectura clonal. Para esto se usan repertorios simulados, cuya composición real es conocida (*ground truth*) y permite comprobar qué tan bien se mide cada métrica.
 
 Los repertorios se simularon con el paquete **immuneSIM** (R) y se analizaron con dos estrategias de asignación clonal:
 
