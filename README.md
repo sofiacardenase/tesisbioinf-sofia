@@ -9,7 +9,7 @@ Los repertorios se simularon con el paquete **immuneSIM** (R) y se analizaron co
 - **Ground truth (immuneSIM):** los clones y conteos originales de la simulación, usados como referencia.
 - **Inferida (Change-O / Immcantation):** IgBLAST, MakeDb, umbral con SHazaM y DefineClones.
 
-El análisis se realizó sobre repertorios **simulados**. El flujo (FASTA → Immcantation → métricas) también podría aplicarse a datos reales secuenciados, pero esto **no se hizo en este trabajo**. La etapa experimental (notebook 13) solo revisa resultados de laboratorio y de calidad de secuenciación ya disponibles.
+El análisis se realizó sobre repertorios **simulados**. El flujo (FASTA → Immcantation → métricas) podría aplicarse a datos reales secuenciados, pero esto **no se hizo en este trabajo**. La etapa experimental (notebook 13) solo revisa resultados de laboratorio y de calidad de secuenciación ya disponibles.
 
 ## Flujo general
 
@@ -26,7 +26,7 @@ El análisis se realizó sobre repertorios **simulados**. El flujo (FASTA → Im
      diversidad, expansión clonal, SHM, downsampling, estadística [notebooks]
 ```
 
-Las profundidades (100 a 102.400 secuencias) provienen de submuestras **del mismo repertorio simulado**, de modo que la única diferencia entre ellas es el número de secuencias.
+Las profundidades (100 a 102.400 secuencias) provienen de submuestras **del mismo repertorio simulado**. La profundidad es el número de secuencias del repertorio, independiente de su largo, de modo que la única diferencia entre profundidades es cuántas secuencias se analizan.
 
 **Extensión posible a datos reales (no realizada aquí):** el mismo flujo puede comenzar desde un FASTA obtenido de secuenciación (basecalling, control de calidad y conversión a FASTA) y continuar igual desde la asignación de genes.
 
@@ -40,7 +40,7 @@ Se definieron cinco escenarios con distintas distribuciones clonales y modelos d
 | B | Naïve | `alpha = 3`, CDR3 de 6 a 20 aa | `none` |
 | C | Sangre periférica | `alpha = 2`, CDR3 de 10 a 18 aa | `data`, `shm.prob = 20/350` |
 | D | Folicular | `alpha = 1.5`, CDR3 de 13 a 15 aa | Se simula sin SHM y se agrega después con `shmulateSeq()` (SHazaM, modelo `HH_S5F`, frecuencia 12 %): ver `2.2` |
-| E | Extrafolicular | `alpha = 2.5`, CDR3 de 13 a 17 aa | `poisson`, `shm.prob = 30/350` |
+| E | Extrafolicular + memoria | `alpha = 2.5`, CDR3 de 13 a 17 aa | `poisson`, `shm.prob = 30/350` |
 
 Se simularon repertorios de 102.400 secuencias por escenario, y las profundidades menores (100, 200, 400, ..., 102.400) se obtienen por *downsampling* (ver más abajo).
 
@@ -56,7 +56,7 @@ Se simularon repertorios de 102.400 secuencias por escenario, y las profundidade
    - Modelos de *targeting* (SHazaM, modelo `"s"`) construidos **con clones colapsados** (`collapseClones`), para contar cada evento una sola vez.
    - Selección con BASELINe sobre los **cinco clones más expandidos**, calculada por secuencia y agrupada por clon y profundidad.
 7. **Downsampling.** A partir del repertorio completo de 102.400 secuencias se genera un orden aleatorio (`set.seed(123)`) y se toman las primeras *n* secuencias para cada profundidad.
-8. **Estadística.** Correlaciones de Spearman entre métricas y error relativo respecto a la profundidad máxima, con un umbral de estabilidad del 5 %, para identificar desde qué profundidad cada métrica es estable.
+8. **Estadística y selección de métricas.** Correlaciones de Spearman entre las 13 métricas, para identificar cuáles son redundantes, y error relativo respecto a la profundidad máxima, con un umbral de estabilidad del 5 %, para identificar desde qué profundidad cada métrica es estable. Con ambos criterios se propone el conjunto de métricas recomendado.
 9. **Etapa experimental.** Figuras con resultados de laboratorio ya disponibles: selección de kit y tubo de extracción de ARN, y calidad de lecturas a partir de informes FastQC de secuenciaciones previas (ver notebook 13). Estos datos no se procesaron con el pipeline de Immcantation.
 
 > **Nota sobre el colapso de clones.** No colapsar es una decisión válida para datos simulados. En repertorios reales, las secuencias de un clon comparten mutaciones heredadas y el colapso sería necesario.
@@ -87,6 +87,55 @@ tesisbioinf-sofia/
 │   ├── 10-shm_baseline.ipynb                     BASELINe (selección), clones top 5
 │   ├── 11-downsampling.ipynb                     Downsampling a partir de clone-pass.tsv
 │   ├── 12-stadistics.ipynb                       Correlaciones y estabilidad por profundidad
-│   ├── 13-experimental.ipynb
+│   ├── 13-experimental.ipynb                     Figuras de la etapa experimental
+│   ├── signatures.R
+│   ├── renv.lock, .Rprofile, renv/               Entorno de R (renv)
+│   └── figuras/, sim_repertoire/
+├── scripts/
+│   ├── testscript.sh                             Pipeline Immcantation: IgBLAST -> MakeDb -> DefineClones
+│   ├── inputtest.sh
+│   └── scriptsdb/                                Construcción de las bases IMGT / IgBLAST
+├── share/                                        Germlines IMGT y base de datos de IgBLAST
+├── results/                                      Matrices, tablas y figuras generadas
+├── README.md
+└── .gitignore
+```
 
+La carpeta `data/` (FASTA de entrada y salidas intermedias de Change-O) no se incluye en el repositorio. Los notebooks esperan encontrarla en la raíz del proyecto.
 
+## Datos reales (trabajo futuro)
+
+Este trabajo no analizó datos reales con el pipeline. Para hacerlo, bastaría con obtener un FASTA a partir de la secuenciación (extracción de ARN y control de calidad, *basecalling* y filtrado de lecturas) y ejecutar desde ahí `scripts/testscript.sh` y los notebooks de análisis. Ten en cuenta que en datos reales las secuencias de un clon comparten mutaciones heredadas, por lo que el análisis de mutaciones debería usar clones colapsados.
+
+## Tecnologías y herramientas
+
+- **R:** simulación y análisis (immuneSIM, SHazaM, Alakazam, tidyverse).
+- **Python:** tablas y figuras en algunos notebooks (pandas, polars, matplotlib).
+- **Immcantation:** Change-O (`AssignGenes.py`, `MakeDb.py`, `DefineClones.py`), SHazaM y Alakazam.
+- **IgBLAST** con referencias IMGT: alineamiento de secuencias.
+- **Jupyter Notebook:** organización y ejecución del análisis.
+- **renv:** entorno reproducible de paquetes de R.
+
+## Reproducibilidad
+
+1. **Entorno de R.** `renv.lock` y `.Rprofile` están en `notebooks/`. Abre R desde esa carpeta y ejecuta:
+
+   ```r
+   install.packages("renv")
+   renv::restore()
+   ```
+
+2. **Herramientas externas.** Change-O e IgBLAST deben estar instalados y accesibles en el `PATH` (por ejemplo, con mamba/conda, canal bioconda). Las bases de datos están en `share/`; los scripts en `scripts/scriptsdb/` permiten reconstruirlas desde IMGT.
+3. **Datos.** Crea `data/input` y `data/output` en la raíz del proyecto. Los FASTA se generan con los notebooks 1, 2 y 2.2.
+4. **Semilla.** El submuestreo y la simulación de SHM usan `set.seed(123)`.
+5. **Orden de ejecución.** Sigue la numeración de los notebooks. El procesamiento con Change-O (`scripts/testscript.sh`) se ejecuta entre las simulaciones (1, 2, 2.2) y el análisis (3 en adelante).
+
+### Aspectos a tener en cuenta
+
+- Algunos notebooks (por ejemplo 11, 12, 13 y 7.3) contienen **rutas absolutas** del equipo donde se desarrolló el análisis. Deben ajustarse al ejecutarlos en otro equipo.
+- El umbral de distancia de `DefineClones.py` se define por corrida; revisa el valor de `--dist` en `testscript.sh` antes de ejecutar y registra el que uses.
+- Las matrices de diversidad calculadas con Change-O (inferidas) y con el ground truth de immuneSIM usan definiciones equivalentes pero no idénticas del índice de Simpson (en una se calcula como 1/d2 y en la otra como 1 - Σp²). Tenlo presente al compararlas.
+
+## Objetivo general
+
+Evaluar cómo los escenarios biológicos simulados, la profundidad de secuenciación y la estrategia de asignación clonal influyen en las métricas utilizadas para caracterizar repertorios BCR, considerando la diversidad, la expansión clonal y la hipermutación somática, e identificar la profundidad a partir de la cual esas métricas se estabilizan y qué conjunto de ellas describe mejor la arquitectura clonal.
