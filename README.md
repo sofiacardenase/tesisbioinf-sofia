@@ -130,12 +130,6 @@ Este trabajo no analizó datos reales con el pipeline. Para hacerlo, bastaría c
 4. **Semilla.** El submuestreo y la simulación de SHM usan `set.seed(123)`.
 5. **Orden de ejecución.** Sigue la numeración de los notebooks. El procesamiento con Change-O (`scripts/testscript.sh`) se ejecuta entre las simulaciones (1, 2, 2.2) y el análisis (3 en adelante).
 
-### Aspectos a tener en cuenta
-
-- Algunos notebooks (por ejemplo 11, 12, 13 y 7.3) contienen **rutas absolutas** del equipo donde se desarrolló el análisis. Deben ajustarse al ejecutarlos en otro equipo.
-- El umbral de distancia de `DefineClones.py` se define por corrida; revisa el valor de `--dist` en `testscript.sh` antes de ejecutar y registra el que uses.
-- Las matrices de diversidad calculadas con Change-O (inferidas) y con el ground truth de immuneSIM usan definiciones equivalentes pero no idénticas del índice de Simpson (en una se calcula como 1/d2 y en la otra como 1 - Σp²). Tenlo presente al compararlas.
-
 ## Objetivo general
 
 Evaluar cómo los escenarios biológicos simulados, la profundidad de secuenciación y la estrategia de asignación clonal influyen en las métricas utilizadas para caracterizar repertorios BCR, considerando la diversidad, la expansión clonal y la hipermutación somática, e identificar la profundidad a partir de la cual esas métricas se estabilizan y qué conjunto de ellas describe mejor la arquitectura clonal.
