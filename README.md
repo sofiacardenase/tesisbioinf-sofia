@@ -121,7 +121,11 @@ La carpeta `data/` (FASTA de entrada y salidas intermedias de Change-O) no se in
 
 ## Datos reales (trabajo futuro)
 
-Este trabajo no analizó datos reales con el pipeline. Para hacerlo, bastaría con obtener un FASTA a partir de la secuenciación (extracción de ARN y control de calidad, *basecalling* y filtrado de lecturas) y ejecutar desde ahí `scripts/testscript.sh` y los notebooks de análisis. Ten en cuenta que en datos reales las secuencias de un clon comparten mutaciones heredadas, por lo que el análisis de mutaciones debería usar clones colapsados.
+## Datos reales (trabajo futuro)
+
+En la parte experimental de la tesis se secuenció **una sola muestra** (biblioteca de IgM de un paciente, extraída con dos kits de ARN) solo para **validar la calidad de la secuenciación**: número de lecturas, largo y calidad por lectura (FastQC y NanoPlot, notebook 13). En esa muestra **no se calcularon métricas** de diversidad, expansión clonal ni hipermutación somática, y no se procesó con el pipeline de este repositorio.
+
+Aplicar el flujo y las métricas seleccionadas a datos reales queda como trabajo futuro. Para hacerlo, bastaría con obtener un FASTA a partir de la secuenciación (extracción de ARN y control de calidad, *basecalling* y filtrado de lecturas) y ejecutar desde ahí `scripts/testscript.sh` y los notebooks de análisis. Ten en cuenta que en datos reales las secuencias de un clon comparten mutaciones heredadas, por lo que el análisis de mutaciones debería usar clones colapsados.
 
 ## Tecnologías y herramientas
 
