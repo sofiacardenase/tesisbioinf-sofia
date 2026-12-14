@@ -119,7 +119,7 @@ tesisbioinf-sofia/
 
 La carpeta `data/` (FASTA de entrada y salidas intermedias de Change-O) no se incluye en el repositorio. Los notebooks esperan encontrarla en la raíz del proyecto.
 
-## Datos reales (trabajo futuro)
+
 
 ## Datos reales (trabajo futuro)
 
