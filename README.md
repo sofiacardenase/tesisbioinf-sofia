@@ -6,8 +6,8 @@ Este repositorio contiene el código de mi tesis de magíster, centrada en la si
 
 Los repertorios se simularon con el paquete **immuneSIM** (R) y se analizaron con dos estrategias de asignación clonal:
 
-- **Ground truth (immuneSIM):** los clones y conteos originales de la simulación, usados como referencia.
-- **Inferida (Change-O / Immcantation):** IgBLAST, MakeDb, umbral con SHazaM y DefineClones.
+- **Ground truth (immuneSIM):** los clones y conteos originales de la simulación, usados como referencia (escenarios B a E).
+- **Inferida (Change-O / Immcantation):** IgBLAST, MakeDb, umbral con SHazaM y DefineClones (escenarios A a E).
 
 Además, un **ensayo de validación** compara ambas estrategias en el escenario B (naïve) a 102.400 secuencias, con y sin la abundancia de immuneSIM llegando al pipeline (notebooks 2.3, 2.4 y 7.4).
 
@@ -17,7 +17,7 @@ El análisis se realizó sobre repertorios **simulados**. El flujo (FASTA → Im
 
 El análisis se hizo en tres conjuntos, que se obtienen uno después del otro:
 
-1. **Ground truth (immuneSIM).** Para cada escenario se simuló con immuneSIM **un repertorio en cada una de las once profundidades** (100, 200, 400, ..., 102.400 secuencias), es decir, 55 repertorios (5 escenarios × 11 profundidades). De la simulación se obtienen los clones y conteos reales, que se usan como referencia. En diversidad y expansión clonal, el escenario A se excluye de este conjunto porque `equal_cc = TRUE` asigna la misma abundancia a todos los clones.
+1. **Ground truth (immuneSIM).** Para cada escenario se simuló con immuneSIM **un repertorio en cada una de las once profundidades** (100, 200, 400, ..., 102.400 secuencias), es decir, 55 repertorios (5 escenarios × 11 profundidades). De la simulación se obtienen los clones y conteos reales, que se usan como referencia, **solo para los escenarios B a E**: el escenario A se excluye porque `equal_cc = TRUE` asigna la misma abundancia a todos los clones. El escenario A sí se procesa con Change-O y se analiza en los otros dos conjuntos.
 2. **Inferido con Change-O (repertorios independientes).** Esos mismos 55 repertorios se procesaron con Immcantation (IgBLAST, MakeDb, umbral con SHazaM y DefineClones), y los clones se **infirieron** a partir de las secuencias. Como cada profundidad se simuló por separado, cada una es un repertorio distinto.
 3. **Downsampling (con y sin semilla).** A partir del repertorio de **102.400 secuencias ya agrupado con Change-O**, se seleccionaron al azar y sin reemplazo submuestras de 100 a 51.200 secuencias, **conservando la asignación clonal**. Así, todas las profundidades provienen del **mismo repertorio**. Se hizo **con semilla fijada** (`set.seed(123)`) y **sin semilla fijada**, para comprobar que el resultado no depende de qué secuencias se eligen al azar.
 
@@ -35,30 +35,30 @@ Aparte de los tres conjuntos, se hizo un ensayo solo con el escenario B (naïve,
 
 ```text
  1. immuneSIM: escenarios A-E x 11 profundidades (100 a 102.400)
-    -> clones reales = GROUND TRUTH
+    -> clones reales = GROUND TRUTH (solo escenarios B a E; A se excluye
+       porque equal_cc = TRUE da la misma abundancia a todos sus clones)
                      |
-                     | (los mismos 55 repertorios, en FASTA)
+                     | (los mismos 55 repertorios, A a E, en FASTA)
                      v
  2. Immcantation:
     IgBLAST + MakeDb (asignación de genes)          [script]
     SHazaM distToNearest + findThreshold (umbral)   [notebook 2.1]
     DefineClones (clone-pass.tsv)                   [script]
-    -> clones inferidos = REPERTORIOS INDEPENDIENTES (CHANGE-O)
+    -> clones inferidos = REPERTORIOS INDEPENDIENTES (CHANGE-O, A a E)
                      |
-                     | (solo el repertorio de 102.400 de cada escenario)
-                     v
- 3. DOWNSAMPLING a 100 ... 51.200 secuencias,
-    conservando los clones de Change-O
-    con semilla y sin semilla                        [notebook 11]
-                     |
-                     v
- Diversidad, expansión clonal, SHM y estadística en los tres conjuntos [notebooks]
-
- Validación (escenario B, 102.400):
- FASTA plano ──► muestreo según abundancia [2.3] ──► Change-O [2.4, script] ──► clone-pass expandido
- Ground truth de B ────────────────────────┐                                         │
-                                           ▼                                         ▼
-                              Expansión clonal: GT vs sin abundancia vs con abundancia [7.4]
+                     +------------------------------------------+
+                     |                                          |
+                     | (repertorio de 102.400                   | (solo escenario B, 102.400)
+                     |  de cada escenario, A a E)               v
+                     v                          4. VALIDACIÓN con abundancia
+ 3. DOWNSAMPLING a 100 ... 51.200                   FASTA plano -> muestreo según abundancia [2.3]
+    conservando los clones de Change-O              -> Change-O (mismo umbral) [2.4, script]
+    con semilla y sin semilla      [notebook 11]    -> clone-pass expandido a 102.400 filas
+                     |                                          |
+                     v                                          v
+ Diversidad, expansión clonal, SHM y            Expansión clonal [7.4]: ground truth de B
+ estadística en los tres conjuntos              vs Change-O sin abundancia vs con abundancia
+ [notebooks]
 ```
 
 **Extensión posible a datos reales (no realizada aquí):** el mismo flujo puede comenzar desde un FASTA obtenido de secuenciación (basecalling, control de calidad y conversión a FASTA) y continuar igual desde la asignación de genes.
@@ -81,8 +81,8 @@ Se definieron cinco escenarios con distintas distribuciones clonales y modelos d
 2. **Asignación de genes y clones (Change-O).** El script `scripts/testscript.sh` ejecuta `AssignGenes.py igblast`, `MakeDb.py igblast --extended` y `DefineClones.py` (`--act set --model ham --norm len`). Es un script y no un notebook porque es un proceso largo, igual para cada muestra, que se ejecuta en terminal.
 3. **Umbral de clonalidad.** SHazaM (`distToNearest` y `findThreshold`) propone el umbral de distancia en el notebook 2.1. Las distribuciones fueron unimodales, por lo que se usó el umbral del modelo Norm-Norm como criterio operacional. Se calculó un umbral por escenario con el repertorio de 102.400 secuencias y se aplicó a todas sus profundidades. **El umbral (`--dist`) se ajusta en cada corrida; el valor que aparece en `testscript.sh` es el último guardado.**
 4. **Downsampling.** A partir del repertorio de 102.400 secuencias de cada escenario, ya agrupado con Change-O, se toman submuestras aleatorias de cada profundidad conservando los clones, con semilla fijada (`set.seed(123)`) y sin semilla fijada (notebook 11).
-5. **Diversidad.** Trece métricas (riqueza, Chao1, ACE, Pielou, Gini, D50, Shannon, Basharin, Simpson y números de Hill D1 a D4), calculadas en tres conjuntos: ground truth, repertorios independientes y downsampling (con y sin semilla).
-6. **Expansión clonal.** Clasificación de los clones según su frecuencia (pequeño ≤ 0,01 %, mediano, grande, expandido e hiperexpandido > 1 %), tamaño del clon dominante, proporción de secuencias únicas y contribución de los cinco clones más grandes. La expansión clonal del ground truth se calcula para los escenarios B a E, de 100 a 102.400 secuencias (notebook 7.3); el escenario A se excluye porque `equal_cc = TRUE` da la misma abundancia a todos sus clones.
+5. **Diversidad.** Trece métricas (riqueza, Chao1, ACE, Pielou, Gini, D50, Shannon, Basharin, Simpson y números de Hill D1 a D4), calculadas en tres conjuntos: ground truth (escenarios B a E), repertorios independientes y downsampling (con y sin semilla), estos dos últimos de A a E.
+6. **Expansión clonal.** Clasificación de los clones según su frecuencia (pequeño ≤ 0,01 %, mediano, grande, expandido e hiperexpandido > 1 %), tamaño del clon dominante, proporción de secuencias únicas y contribución de los cinco clones más grandes. La expansión clonal del ground truth se calcula para los escenarios B a E, de 100 a 102.400 secuencias (notebook 7.3).
 7. **Hipermutación somática** (escenarios C, D-shm12 y E).
    - Frecuencia de mutaciones en CDR y FWR **por secuencia, sin colapsar clones**, porque en immuneSIM las mutaciones se asignan de forma independiente a cada secuencia y el consenso las eliminaría.
    - Modelos de *targeting* (SHazaM, modelo `"s"`) construidos **con clones colapsados** (`collapseClones`), para contar cada evento una sola vez.
